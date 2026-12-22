@@ -1,7 +1,10 @@
 """Keysight 33500-series function generator (two channels, USB-TMC SCPI).
 
-Two units on the rack drive RF-chain modulation. Plain SCPI; all
-channel-scoped settings go through ``SOUR<n>:...`` / ``OUTP<n>``.
+Two units on the rack: one ramps the pump laser (config key
+``fg_ramp``), the other makes the PDH modulation/demodulation pair for
+the filter-cavity lock (``fg_pdh``) — see ``comb/filter_cavity.py``.
+Plain SCPI; all channel-scoped settings go through ``SOUR<n>:...`` /
+``OUTP<n>``.
 Ported from ``Hardware/KeysightFG_33500.py``.
 """
 
@@ -87,6 +90,23 @@ class KeysightFG33500(Instrument):
             raise ValueError(f"function must be one of {sorted(set(self.FUNCTIONS))}, got {func!r}")
         self._write(f"SOUR{self._ch(channel)}:FUNC {scpi}")
 
+    def ramp_symmetry_pct(self, channel: int) -> float:
+        """Ramp symmetry in percent (100 = sawtooth, 50 = triangle)."""
+        return float(self._query(f"SOUR{self._ch(channel)}:FUNC:RAMP:SYMM?"))
+
+    def set_ramp_symmetry_pct(self, channel: int, percent: float) -> None:
+        percent = float(percent)
+        if not 0.0 <= percent <= 100.0:
+            raise ValueError(f"ramp symmetry must be 0..100 %, got {percent}")
+        self._write(f"SOUR{self._ch(channel)}:FUNC:RAMP:SYMM {percent:.2f}")
+
+    def sync_phase(self) -> None:
+        """Re-establish a common phase reference between the two channels
+        (``PHAS:SYNC``). Needed after a frequency change for the channel
+        phase offsets to mean a relative phase again — the PDH
+        modulation/demodulation pair relies on it."""
+        self._write("SOUR1:PHAS:SYNC")
+
     # -------------------------------------------------------------- output
 
     def output(self, channel: int) -> bool:
@@ -95,6 +115,14 @@ class KeysightFG33500(Instrument):
     def set_output(self, channel: int, on: bool) -> None:
         self._write(f"OUTP{self._ch(channel)} {'ON' if on else 'OFF'}")
         self.log.info("%s: channel %d output -> %s", self.name, channel, "ON" if on else "OFF")
+
+    def output_load_ohm(self, channel: int) -> float:
+        """The load impedance the generator ASSUMES (``OUTP:LOAD``);
+        ``inf`` for high-Z. Amplitude and offset settings are the
+        voltages across that load: with the 50 ohm setting, a
+        high-impedance input sees twice the programmed voltage."""
+        value = float(self._query(f"OUTP{self._ch(channel)}:LOAD?"))
+        return float("inf") if value > 1e6 else value  # high-Z reads 9.9E+37
 
     # ------------------------------------------------------------- summary
 
@@ -123,6 +151,7 @@ class KeysightFG33500(Instrument):
                 "OFFS": "0.0",
                 "PHAS": "0.0",
                 "FUNC": "SIN",
+                "SYMM": "100.0",
                 "OUTP": "0",
             }
             for ch in cls.CHANNELS
@@ -149,8 +178,11 @@ class KeysightFG33500(Instrument):
             re.compile(r"SOUR([12]):VOLT (\S+)"): setter("VOLT"),
             re.compile(r"SOUR([12]):PHAS\?"): getter("PHAS"),
             re.compile(r"SOUR([12]):PHAS (\S+)"): setter("PHAS"),
+            re.compile(r"SOUR([12]):FUNC:RAMP:SYMM\?"): getter("SYMM"),
+            re.compile(r"SOUR([12]):FUNC:RAMP:SYMM (\S+)"): setter("SYMM"),
             re.compile(r"SOUR([12]):FUNC\?"): getter("FUNC"),
             re.compile(r"SOUR([12]):FUNC (\S+)"): setter("FUNC"),
+            re.compile(r"OUTP[12]:LOAD\?"): "+5.000000000000000E+01",
             re.compile(r"OUTP([12])\?"): getter("OUTP"),
             re.compile(r"OUTP([12]) (ON|OFF)"): setter(
                 "OUTP", lambda m: "1" if m.group(2) == "ON" else "0"

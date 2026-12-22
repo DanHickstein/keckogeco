@@ -30,6 +30,7 @@ from ..drivers.base import Instrument
 from ..drivers.errors import InstrumentError
 from . import state as state_mod
 from .actions import ActionExecutor
+from .filter_cavity import FilterCavity
 from .keywords import KeywordRegistry
 from .monitors import Heartbeat, InterlockChannel, TelemetryLogger, TempInterlock
 from .osa_sweeper import OsaSweeper
@@ -70,6 +71,10 @@ class LFCController:
         self.osa_sweeper: OsaSweeper | None = None
         # glycol-failure interlock, created at start() if a DAQ is online
         self.temp_interlock: TempInterlock | None = None
+        # filter-cavity lock workbench (ramp / PDH generators, scope, RIO,
+        # cavity TEC + piezo, SIM960 servo); built at start() from
+        # whichever of its devices are online
+        self.filter_cavity: FilterCavity | None = None
         self._started = False
 
     # ------------------------------------------------------------ lifecycle
@@ -87,6 +92,7 @@ class LFCController:
                 log.error("device %s offline at startup: %s", key, exc)
         self._register_keywords()
         self._register_arrays()
+        self.filter_cavity = FilterCavity(self)
         self._start_monitors()
         self._started = True
         log.info(
@@ -150,6 +156,7 @@ class LFCController:
         self.monitors.clear()
         self.osa_sweeper = None
         self.temp_interlock = None
+        self.filter_cavity = None
         self.executor.abort()
         self.executor.join(timeout=5)
         for key, device in self.devices.items():

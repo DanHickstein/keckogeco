@@ -38,6 +38,7 @@ from keckogeco.comb.keywords import KeywordError
 from keckogeco.config import Config, ConfigError, example_config_path, load_config
 from keckogeco.drivers.errors import InstrumentError
 from keckogeco.logsetup import setup_logging
+from keckogeco.server import fc_routes
 
 __all__ = ["create_app", "main"]
 
@@ -587,6 +588,11 @@ def create_app(config: Config, sim: bool = False, poll_s: float = 2.0) -> FastAP
         sweeper = osa_sweeper()
         sweeper.set_mode(body.mode)
         return sweeper.info()
+
+    # --- filter-cavity lock workbench (/fc/...): laser ramp, PDH tones,
+    # scope, RIO, cavity TEC + piezo, SIM960 servo. Engineering-GUI
+    # surface, not KTL keywords.
+    fc_routes.register(app, controller, API_PREFIX, auth, refuse_during_action)
 
     # Static web status page at / (added last so API routes win). The page
     # itself is public like /health; its API calls still honor the token.

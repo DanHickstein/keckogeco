@@ -181,23 +181,37 @@ waveguide — the most safety-critical device in the system.
 
 ## Oscilloscope
 
-- Observes the Rb spectroscopy signals: channel 1 = transmission
-  through the Rb cell, channel 2 = PDH error signal.
+- Tektronix TDS2024C on USB (config key `scope`). Shows the filter
+  cavity through the laser ramp on the GUI's Filter Cavity tab;
+  historically the Rb spectroscopy signals (channel 1 = transmission
+  through the Rb cell, channel 2 = PDH error signal).
+- A capture freezes the acquisition, reads the selected channels from
+  that one record, and sets the scope running again — about 2 s per
+  channel (binary transfer; the ASCII transfer took 5 s per channel).
 - **The scope occasionally freezes.** When it does, power-cycle it via
   its ePDU outlet (A12) — the front-panel button is not enough.
 
 ## Function generators (Keysight 33500B ×2)
 
-- **First generator**: channel 1 provides the slow frequency ramp for
-  the laser (the sweep used to find Rb lines); channel 2 unused.
-- **Second generator**: channels 1 and 2 provide the PDH modulation and
-  demodulation signals.
+- **Ramp generator** (s/n MY59003824, config key `fg_ramp`): channel 1
+  provides the slow frequency ramp for the laser — the sweep that finds
+  the filter-cavity resonance (and, historically, the Rb lines);
+  channel 2 unused.
+- **PDH generator** (s/n MY62003852, config key `fg_pdh`): channel 1 is
+  the PDH modulation, channel 2 the demodulation LO.
+- Both are driven from the GUI's Filter Cavity tab (see
+  {doc}`../user_guide/locking`). The tab binds them by those config
+  keys, so the blocks must carry those names.
+- **The outputs are set for a 50 Ω load** (read on the rack
+  2026-12-21). Amplitude and offset settings are volts across that
+  load: a high-impedance input sees twice the programmed voltage.
 
 ```python
-fg1.set_function(1, "ramp")
-fg1.set_frequency_Hz(1, 10)
-fg1.set_amplitude_V(1, 8)
-fg1.set_output(1, True)
+fg_ramp.set_function(1, "ramp")
+fg_ramp.set_ramp_symmetry_pct(1, 50)   # triangle: no fast flyback
+fg_ramp.set_frequency_Hz(1, 10)
+fg_ramp.set_amplitude_V(1, 2)
+fg_ramp.set_output(1, True)
 ```
 
 ## VOAs (1550 / 1310 / 2000 nm)

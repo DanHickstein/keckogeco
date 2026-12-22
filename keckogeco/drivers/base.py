@@ -59,7 +59,7 @@ _TRANSPORTS = {
 
 # Config-block keys consumed by the orchestration layer (LFCController),
 # not by the driver or transport.
-CONTROLLER_KEYS = frozenset({"channel", "im_slot"})
+CONTROLLER_KEYS = frozenset({"channel", "im_slot", "fc_slot", "fc_out_min_V", "fc_out_max_V"})
 
 # Bookkeeping keys that discovery writes into [devices.*] blocks; they
 # identify the device across COM renumbering and are not transport kwargs.
