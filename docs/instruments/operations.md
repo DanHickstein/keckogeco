@@ -186,8 +186,11 @@ waveguide — the most safety-critical device in the system.
   historically the Rb spectroscopy signals (channel 1 = transmission
   through the Rb cell, channel 2 = PDH error signal).
 - A capture freezes the acquisition, reads the selected channels from
-  that one record, and sets the scope running again — about 2 s per
-  channel (binary transfer; the ASCII transfer took 5 s per channel).
+  that one record, and sets the scope running again — about 2 s for
+  two channels, 3 s for four. In Live mode the volts/time scaling is
+  re-read only every fifth frame (1.2 s per two-channel frame), so
+  after turning a front-panel knob the plot can be mis-scaled for a
+  few frames before it corrects itself.
 - **The scope occasionally freezes.** When it does, power-cycle it via
   its ePDU outlet (A12) — the front-panel button is not enough.
 

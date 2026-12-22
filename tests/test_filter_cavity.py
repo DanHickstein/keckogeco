@@ -129,17 +129,44 @@ def test_scope_capture_freezes_then_resumes():
     assert len(time_s) == len(traces[1]) == 2500
     sent = scope.transport.sent
     stop, run = sent.index("ACQ:STATE STOP"), sent.index("ACQ:STATE RUN")
-    assert "DAT:ENC RIB" in sent  # the fast binary transfer, not ASCII
+    assert any(cmd.startswith("DAT:ENC RIB") for cmd in sent)  # binary, not ASCII
+    assert "WFMP?" not in sent  # the 1 s full preamble is never asked for
     # binary and ASCII transfers decode to the same volts
     assert np.allclose(traces[2], scope.get_trace(2)[1])
     assert traces[2].max() == pytest.approx(2.5)
     sent = scope.transport.sent
     # both channels were read from the one frozen record
-    assert stop < sent.index("DAT:SOU CH1") < sent.index("DAT:SOU CH2") < run
+    first = [i for i, cmd in enumerate(sent) if cmd.startswith("DAT:SOU CH1")][0]
+    second = [i for i, cmd in enumerate(sent) if cmd.startswith("DAT:SOU CH2")][0]
+    assert stop < first < second < run
     scope.set_trigger_source("EXT")
     assert scope.trigger_source() == "EXT"
     scope.set_trigger_source(3)
     assert scope.trigger_source() == "CH3"
+
+
+def test_scope_live_capture_reuses_scaling_for_a_few_frames():
+    scope = make(TDS2024C, "scope", "tds2024c")
+    asks = lambda: sum("WFMP:" in cmd for cmd in scope.transport.sent)  # noqa: E731
+
+    _, fresh = scope.capture([1, 2], reuse_scaling_frames=2)
+    assert asks() == 3  # two channels' vertical scaling + the time axis
+    for _ in range(2):
+        time_s, reused = scope.capture([1, 2], reuse_scaling_frames=2)
+        assert np.allclose(reused[1], fresh[1]) and len(time_s) == 2500
+    assert asks() == 3  # ...reused twice
+    scope.capture([1, 2], reuse_scaling_frames=2)
+    assert asks() == 6  # ...then read again
+
+    # a single grab, a channel not yet read, and a settings change all re-read
+    scope.capture([1, 2])
+    assert asks() == 9
+    scope.capture([1, 3], reuse_scaling_frames=2)
+    assert asks() == 12
+    scope.set_vertical_scale_V(1, 0.5)
+    scope.capture([1, 3], reuse_scaling_frames=2)
+    assert asks() == 15
+    assert scope.transport.sent[-1] == "ACQ:STATE RUN"
 
 
 def test_scope_resumes_after_failed_transfer():

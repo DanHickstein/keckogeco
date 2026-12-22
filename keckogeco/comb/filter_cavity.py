@@ -533,8 +533,16 @@ class FilterCavity:
             scope.time_position_s = 0.0
             return {"time_scale_s": scope.time_scale_s, "trigger_source": scope.trigger_source()}
 
-    def scope_grab(self, channels=(1, 2)) -> dict:
+    #: Live-view frames that may reuse one capture's scope scaling.
+    LIVE_SCALING_FRAMES = 4
+
+    def scope_grab(self, channels=(1, 2), live: bool = False) -> dict:
         """One coherent capture of the given scope channels.
+
+        ``live`` marks a frame of a continuous view: the scope's
+        volts/time scaling is then re-read only every fifth frame
+        (2 channels: 1.2 s instead of 1.9 s), so a front-panel knob turn
+        can leave a few frames mis-scaled. A single grab always reads it.
 
         ``x_ramp_V`` maps each sample onto the ramp voltage, for plotting
         the cavity against laser tuning instead of time. It assumes the
@@ -544,7 +552,9 @@ class FilterCavity:
         """
         scope = self._device(self.SCOPE)
         with self._visa_lock:
-            time_s, traces = scope.capture(channels)
+            time_s, traces = scope.capture(
+                channels, reuse_scaling_frames=self.LIVE_SCALING_FRAMES if live else 0
+            )
         payload = {
             "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "t_s": time_s.tolist(),

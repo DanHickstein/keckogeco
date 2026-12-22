@@ -302,11 +302,17 @@ comes with a delay.
   automatically — changing it rescales every stored amplitude.
 - **TDS2024C: transfer curves in binary.** Rack-timed 2026-12-21: an
   ASCII `CURV?` takes 3.9 s per channel, the binary block (`DAT:ENC
-  RIB`, big-endian int16) 0.5 s; `WFMP?` costs another ~1 s. The
-  filter-cavity capture (`TDS2024C.capture`) stops the acquisition,
-  reads all channels from that one record, and always sets it running
-  again. The scope is not a server keyword device — only `/fc/scope/*`
-  touches it.
+  RIB`, big-endian int16) ~0.25 s. **Every message costs ~0.1 s
+  whatever it asks, and the full `WFMP?` preamble ~1 s** — so never
+  send per-channel setup commands one by one or ask for the whole
+  preamble: `TDS2024C.capture` sends one setup message and queries only
+  `WFMP:YMU?;YOF?;YZE?` per channel (2 channels 3.6 s → 1.9 s). It
+  stops the acquisition, reads all channels from that one record, and
+  always sets it running again (~0.65 s of every grab). The GUI's Live
+  view re-reads the scaling only every fifth frame (1.2 s per
+  2-channel frame), so a front-panel knob turn can show a few
+  mis-scaled frames; a single Grab always reads it. The scope is not a
+  server keyword device — only `/fc/scope/*` touches it.
 - **MDT694 piezo controller and LFI-3751 TEC drivers are UNVERIFIED on
   hardware** (both units were unpowered when the drivers were ported,
   2026-12-21). The MDT694 reply format in particular is inferred from

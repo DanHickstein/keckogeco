@@ -75,6 +75,7 @@ class LockRequest(BaseModel):
 
 class ScopeGrabRequest(BaseModel):
     channels: list[int] = Field(default=[1, 2], min_length=1, max_length=4)
+    live: bool = False
 
 
 class ScopeSetupRequest(BaseModel):
@@ -154,8 +155,8 @@ def register(app: FastAPI, controller, prefix: str, auth, refuse_during_action) 
 
     @app.post(f"{prefix}/fc/scope/grab", dependencies=[auth])
     def fc_scope_grab(body: ScopeGrabRequest) -> dict:
-        """One capture, returned inline (a 2500-point ASCII transfer per
-        channel: expect a few seconds)."""
+        """One capture, returned inline (about 1 s per channel). ``live``
+        lets consecutive frames share the scope's scaling readout."""
         if any(channel not in (1, 2, 3, 4) for channel in body.channels):
             raise HTTPException(status_code=400, detail="scope channels are 1..4")
-        return run(lambda: workbench().scope_grab(body.channels))
+        return run(lambda: workbench().scope_grab(body.channels, live=body.live))

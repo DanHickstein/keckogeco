@@ -199,10 +199,15 @@ class KeckogecoClient:
     def fc_scope_setup(self, trigger_source: str = "EXT") -> dict:
         return self._send("POST", "fc/scope/setup", {"trigger_source": trigger_source})
 
-    def fc_scope_grab(self, channels) -> dict:
-        """One scope capture (slow ASCII transfer: seconds per channel)."""
+    def fc_scope_grab(self, channels, live: bool = False) -> dict:
+        """One scope capture (about 1 s per channel). ``live`` marks a
+        frame of a continuous view, which may reuse the previous frames'
+        scope scaling."""
         return self._send(
-            "POST", "fc/scope/grab", {"channels": list(channels)}, timeout=max(self.timeout, 60.0)
+            "POST",
+            "fc/scope/grab",
+            {"channels": list(channels), "live": bool(live)},
+            timeout=max(self.timeout, 60.0),
         )
 
     def osa_sweep(self, mode: str) -> dict:

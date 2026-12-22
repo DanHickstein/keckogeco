@@ -573,12 +573,14 @@ class ScopePanel(QGroupBox):
             controls.addWidget(box, index // 2, index % 2)
 
         self.grab_button = QPushButton("Grab")
-        self.grab_button.setToolTip("capture the selected channels once (a few seconds)")
+        self.grab_button.setToolTip("capture the selected channels once (about 1 s per channel)")
         self.grab_button.clicked.connect(lambda: grab())
         self.live_box = QCheckBox("Live")
         self.live_box.setToolTip(
             "keep grabbing back-to-back while this tab is open (stops when the "
-            "tab is hidden or the GUI closes)"
+            "tab is hidden or the GUI closes). The scope's scaling is re-read "
+            "every fifth frame: after turning a scope knob the plot can be "
+            "mis-scaled for a few frames"
         )
         self.live_box.toggled.connect(lambda on: set_live(bool(on)))
         controls.addWidget(self.grab_button, 2, 0)
@@ -753,7 +755,7 @@ class FilterCavityTab(QWidget):
         # so settings writes never queue behind a capture
         self._scope_worker = _Jobs(
             clone(),
-            periodic=lambda c: c.fc_scope_grab(self.scope.channels() or [1]),
+            periodic=lambda c: c.fc_scope_grab(self.scope.channels() or [1], live=True),
             periodic_label="grab",
             period_ms=200,
         )
