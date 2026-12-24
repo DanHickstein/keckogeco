@@ -51,7 +51,7 @@ unclipped lower slope, and at 250 mW the full fringe is clean
 The main minicomb signal is amplified in an EDFA, sent through the
 dispersion-compensation WaveShaper, amplified again, then split in a
 polarizing beam splitter. The fast-axis light is reserved for the
-(currently unused) filter-cavity loop; the slow-axis light continues to
+filter-cavity loop; the slow-axis light continues to
 the high-power Pritel EDFA, where it is amplified to roughly 4 W.
 
 ```{figure} images/eocomb_setup.png
@@ -160,16 +160,31 @@ of the comb output against the red-arm output of the Keck Planet
 Finder (KPF) astrocomb (Menlo Systems); the ~1100–1400 nm overlap
 region is optimal.
 
-## Filter cavity (deprecated)
+## Filter cavity
 
 The comb was designed to suppress RF phase noise by passing the
 amplified minicomb through a 16 GHz free-spectral-range Fabry–Perot
 cavity locked to the pump laser (using the fast-axis PBS output).
-Commissioning showed the stage to be unnecessary — comb lines were
-unresolved (sub-pixel) across all observable NIRSPEC orders — so it is
-bypassed, though the components remain on the breadboard.
+Commissioning showed the stage to be unnecessary for NIRSPEC — comb
+lines were unresolved (sub-pixel) across all observable orders — so it
+was bypassed, with the components left on the breadboard. It is being
+brought back into service (December 2026).
 
-Points to know if it is ever reinstated:
+The lock is a Pound–Drever–Hall loop:
+
+| Stage | Hardware | `keckogeco` config key |
+|---|---|---|
+| PDH modulation and demodulation tones | Keysight 33512B s/n MY62003852: ch 1 → cavity phase modulator (coax panel A2), ch 2 → mixer LO | `fg_pdh` |
+| Demodulation | Cavity photodiode (coax panel A1) → mixer and filter in the small component chassis | — |
+| Servo | SRS SIM960 in SIM900 slot 1 | `srs` (`fc_slot`) |
+| Actuator | Thorlabs MDT694 piezo controller → cavity piezo (coax panel B4); the servo drives its external input | `fc_piezo` |
+| Coarse cavity tuning | Wavelength Electronics LFI-3751 TEC | `fc_tec` |
+| Laser ramp for finding the resonance | Keysight 33512B s/n MY59003824, ch 1 → RIO modulation input | `fg_ramp` |
+| Diagnostics | Tektronix TDS2024C (transmission and error signal against the ramp) | `scope` |
+
+The procedure is in {doc}`../user_guide/locking`.
+
+Points to know:
 
 - Line filtering *is* required for self-referencing an EO comb (f–2f);
   this instrument is line-referenced instead.
@@ -177,8 +192,10 @@ Points to know if it is ever reinstated:
   offset from 16 GHz by ≈1.2 MHz when the pump is Rb-locked. The Nexyn
   oscillators would have to go back to the vendor for retuning, and the
   offset should be re-verified beforehand with a variable RF source.
-- The cavity's piezo controller and TEC supply are currently
-  disconnected from power.
+- The cavity sits upstream of the Pritel: anything that moves the
+  cavity off resonance changes the amplifier's seed power.
+- The cavity's piezo controller and TEC supply were left disconnected
+  from power while the cavity was bypassed.
 
 ## Thermal control
 

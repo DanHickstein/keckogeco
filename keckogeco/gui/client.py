@@ -165,6 +165,51 @@ class KeckogecoClient:
             raise RuntimeError(response.json().get("detail", response.text))
         return response.json()
 
+    # --- filter-cavity workbench (/fc/...) --------------------------------
+
+    def _send(self, method: str, path: str, payload: dict, timeout: float | None = None) -> dict:
+        response = self.session.request(
+            method,
+            f"{self.base_url}/api/v1/{path}",
+            json=payload,
+            timeout=timeout or self.timeout,
+        )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", response.text)
+            except ValueError:
+                detail = response.text
+            raise RuntimeError(str(detail))
+        return response.json()
+
+    def fc_status(self) -> dict:
+        """Every filter-cavity section (ramp, pdh, rio, tec, piezo, servo,
+        scope); unreachable ones carry ``available: false`` + a reason."""
+        return self._get("fc")
+
+    def fc_set(self, section: str, **settings) -> dict:
+        """Write settings to one section (``ramp``, ``pdh``, ``rio``,
+        ``tec``, ``piezo``, ``servo``); returns that section's read-back.
+        The RIO current is walked in small steps, hence the long timeout."""
+        return self._send("PUT", f"fc/{section}", settings, timeout=max(self.timeout, 60.0))
+
+    def fc_lock(self, engage: bool) -> dict:
+        return self._send("POST", "fc/lock", {"engage": bool(engage)})
+
+    def fc_scope_setup(self, trigger_source: str = "EXT") -> dict:
+        return self._send("POST", "fc/scope/setup", {"trigger_source": trigger_source})
+
+    def fc_scope_grab(self, channels, live: bool = False) -> dict:
+        """One scope capture (about 1 s per channel). ``live`` marks a
+        frame of a continuous view, which may reuse the previous frames'
+        scope scaling."""
+        return self._send(
+            "POST",
+            "fc/scope/grab",
+            {"channels": list(channels), "live": bool(live)},
+            timeout=max(self.timeout, 60.0),
+        )
+
     def osa_sweep(self, mode: str) -> dict:
         response = self.session.post(
             f"{self.base_url}/api/v1/osa/sweep", json={"mode": mode}, timeout=self.timeout

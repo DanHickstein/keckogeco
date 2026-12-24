@@ -1,7 +1,8 @@
 # Locking procedures (expert)
 
-The manual procedures behind the comb's two servo loops: the intensity
-modulator (IM) bias lock and the rubidium lock of the RIO pump laser.
+The manual procedures behind the comb's servo loops: the intensity
+modulator (IM) bias lock, the filter-cavity lock, and the rubidium lock
+of the RIO pump laser.
 The IM lock is **deliberately manual** (design decision 2026-07-15,
 replacing the old `LFC_IM_AUTO_LOCK` automation): the GUI's IM Bias
 Lock tab runs the scan and *suggests* a setpoint, starting bias, and PI
@@ -81,6 +82,91 @@ The old system's `LFC_IM_AUTO_LOCK` automated this sequence (bias
 sweep → slope-sign detection → mid-fringe setpoint → PID engage).
 The rewrite retires it deliberately: the scan-and-suggest workflow
 keeps the operator's judgment in the loop, and the keyword is unbound.
+```
+
+## Filter cavity lock
+
+Locks the 16 GHz filter cavity to the pump laser with a
+Pound–Drever–Hall (PDH) loop. Everything is on the GUI's **Filter
+Cavity** tab, and — like the IM lock — nothing searches or engages on
+its own. The signal chain is in the {doc}`design description
+<../hardware/design>`.
+
+```{warning}
+Do this with the **Pritel off**. The cavity sits upstream of the
+Pritel, so sweeping the laser across a resonance swings the amplifier's
+seed power; the server refuses to start the ramp while the Pritel pump
+is on.
+```
+
+### 1. Ramp the laser and look at the cavity
+
+In **Laser ramp**, set a rate (10 Hz), a range (start around 2 Vpp) and
+an offset, then press **Ramp**. The function generator drives the RIO's
+modulation input with a triangle, so the laser never sees a fast
+flyback.
+
+In **Scope**, press **Set up** once (choose the input the generator's
+sync output is cabled to — normally EXT): the scope then frames one
+rising half of the ramp. Tick the channels carrying the cavity
+transmission and the PDH error signal, then **Grab** or **Live**. Set
+*X axis* to *ramp voltage* to plot against laser tuning instead of
+time.
+
+```{note}
+The generators are set for a 50 Ω load. Into a high-impedance input the
+real voltage is **twice** the programmed number — the panel says so
+while that setting is active. The ramp limit (offset ± range/2 within
+±5 V) is on the programmed number.
+```
+
+### 2. Walk a resonance to the middle of the ramp
+
+The laser ramp covers far less than one 16 GHz free spectral range, so
+a resonance usually has to be brought into view:
+
+- **Cavity TEC** (coarse): change the setpoint in small steps and wait
+  — it is slow.
+- **Piezo offset** (fine): centers the resonance once it is in view.
+- **RIO laser** current and TEC setpoint move the laser instead of the
+  cavity. The current is walked in 0.5 mA steps to avoid mode hops;
+  both are volatile settings (a power cycle of the module restores its
+  stored operating point).
+
+Doing this first with the 16 GHz RF off (pump only) gives clean
+single-frequency peaks to judge finesse and linewidth; turning the RF
+on then shows how well the cavity's free spectral range matches the
+comb spacing.
+
+### 3. Shape the error signal
+
+In **PDH modulation**, press **On** (ch 1 → cavity phase modulator,
+ch 2 → mixer LO, both at the same frequency). Adjust the modulation
+amplitude and the **Demod phase** until the error signal is a clean,
+symmetric dispersive feature centered on the transmission peak.
+Narrow the ramp range so the scan covers mostly that feature.
+
+### 4. Lock
+
+1. Press **DC hold** in the Laser ramp panel: the generator now holds
+   the laser at the ramp's offset (the center of what you were looking
+   at). Do not press Off — that drops the laser drive to 0 V.
+2. In **Cavity servo**, set the setpoint (0 V for the center of the
+   resonance), the gains (**P must carry the sign of the error-signal
+   slope**), and the Output the lock should start from.
+3. Press **Lock**. The server copies the manual output into the SIM960
+   output offset (bumpless start), limits the output to the configured
+   window, and enables P + I.
+
+The lamp turns yellow within 1 V of an output limit and red once the
+lock has hit one — the cavity has drifted further than the servo can
+follow. Unlock, re-center with the piezo offset or the cavity TEC, and
+lock again. Unlocking parks the output where the lock left it.
+
+```{note}
+Starting gains from the 2022 bench tests were P = −0.2, I = 2.5 × 10⁴ s⁻¹
+with the derivative off. They were recorded on a different setup and
+are a starting point only.
 ```
 
 ## Rb lock of the RIO laser

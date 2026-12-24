@@ -16,14 +16,14 @@ The astrocomb hardware with numbered components.
 
 | # | Component | Model | Control | Location | Power | Role |
 |---|---|---|---|---|---|---|
-| 1 | Signal generators | Keysight 33500 series (×2): 33512B s/n MY62003852 + s/n MY59003824 | USB/LAN (`keysight_fg33500`) | Rack | A3, A7 | Ramps and modulation tones for the Rb lock and test signals. |
+| 1 | Signal generators | Keysight 33500 series (×2): 33512B s/n MY62003852 + s/n MY59003824 | USB/LAN (`keysight_fg33500`) | Rack | A3, A7 | MY59003824 ramps the RIO laser (`fg_ramp`); MY62003852 makes the PDH modulation/demodulation tones (`fg_pdh`) for the filter-cavity lock. Both were previously the Rb-lock generators. |
 | 2 | WaveShaper | II-VI/Finisar WS-01000A-C-R-1-AA-01 | USB, vendor API (`waveshaper`) | Rack | A5 | Programmable phase/amplitude shaping of the EO minicomb (pulse compression, spectral tailoring). |
 | 3 | Small component chassis | Custom | Arduino + dedicated drivers | Rack | Local LV rails | Safety interlock chain for the Pritel EDFA; houses VOAs and shutters. See below. |
 | 4 | High-power EDFA | Pritel LNHP-PMFA-37-IO-NMA | Serial (`pritel_amp`) | Rack | A2 (2 A) | Main high-power EDFA feeding supercontinuum generation. Spare stored at Caltech (Watson lab). |
 | 5 | 23 dB EDFA | Amonics AEDFA-PM-23-R-FA | Serial (`amonics_edfa`) | Rack | B3 (~1.5 A) | Amplifies the EO minicomb after modulation. |
 | 6 | 27 dB EDFA | Amonics AEDFA-PM-27-R-FA | Serial (`amonics_edfa`) | Rack | A4 (~2.5 A) | Pump amplifier for referencing + EO comb generation. |
 | 7 | 13 dB EDFA (spare) | Amonics AEDFA-PM-13-R-FA | Serial (`amonics_edfa`) | Rack | B6 | Spare low-gain EDFA for future upgrades. |
-| 8 | Servo mainframe | SRS SIM900 + SIM960 PIDs + SIM928 | GPIB (`srs_sim900`) | Rack | A6 (≤70 W) | PID control for the IM amplitude lock and Rb lock loops. |
+| 8 | Servo mainframe | SRS SIM900 + SIM960 PIDs + SIM928 | RS-232 (`srs_sim900`) | Rack | A6 (≤70 W) | PID control: slot 1 filter-cavity lock, slot 3 IM amplitude lock, slot 5 Rb lock. |
 | 9 | Frequency counter | Pendulum CNT-90XL | GPIB (`pendulum_cnt90`) | Rack | B4 | Counts the 16 GHz signal → comb repetition rate. Owned by JPL. |
 | 10 | LFC laptop | Windows laptop | Ethernet | Rack | B17 | Runs the `keckogeco` server and GUIs. |
 
@@ -32,7 +32,7 @@ The astrocomb hardware with numbered components.
 | # | Component | Model | Control | Location | Power | Role |
 |---|---|---|---|---|---|---|
 | 11 | Optical spectrum analyzer | Agilent/HP 86142B | GPIB (`agilent_86142b`) | Rack | A13 | Monitors minicomb and broadened comb spectra. |
-| 12 | Filter cavity piezo controller | TBD | Local only | Rack | Local supply | For the (currently unused) filter cavity; disconnected. |
+| 12 | Filter cavity piezo controller | Thorlabs MDT694 | Serial (`piezo_mdt694`) | Rack | Local supply | Piezo DC offset for the filter cavity; the lock servo drives its external input. Left unpowered while the cavity was bypassed. |
 | 13 | Rb spectroscopy supply | Vescent D2-005 | Local panel | Rack | A18 | DC supply for the D2-210 Rb module. |
 | 14 | DC supply 1 | GW Instek GPD-4303S | Serial (`instek_psu`) | Rack | A19 | RF oscillator power (ch 2) and IM RF-attenuator bias (ch 3). |
 | 15 | Chimney fan | — | None | Rack | Facility panel | Rack airflow. |
@@ -42,7 +42,7 @@ The astrocomb hardware with numbered components.
 | 19 | USB hub B | 15-port powered | — | Rack | B23 | Additional USB capacity. |
 | 20 | Ethernet switch | Unmanaged | — | Rack | B21 | Local switching. |
 | 21 | DAQ 2 | MCC USB-2408 | USB (`usb2408`, serial 205F843) | Rack | USB | Rack thermocouples (`daq`). |
-| 22 | Filter cavity TEC | Wavelength Electronics LFI-3751 | Local/analog | Rack | A10 | Filter-cavity temperature (cavity unused; disconnected). |
+| 22 | Filter cavity TEC | Wavelength Electronics LFI-3751 | Serial (`tec_lfi3751`) | Rack | A10 | Filter-cavity temperature (coarse cavity tuning). Left unpowered while the cavity was bypassed. |
 | 23 | FPGAs | Red Pitaya STEMlab 125-14 (×3) | Ethernet SCPI | Rack | A24, B24, B20 | Historically 10 MHz/lock signal generation; being phased out for the Keysight FGs. |
 | 24 | DC supply 2 | GW Instek GPP-1326 | Serial (`instek_psu`) | Rack | A20 | 30 V / high-current supply for the RF amplifier. One unit was replaced by an Acopian after a failure. |
 | 25 | Heat exchanger | Liquid-cooled | None | Rack cooling panel | A22 | Removes heat from the RF amp and EDFA plate. |
@@ -87,7 +87,7 @@ The astrocomb hardware with numbered components.
 | 59 | Spectrometer | Arcoptix FTNIR-L1-025-2TE | USB | Flattener | B13 | Monitors the flattener output spectrum. |
 | 60 | Shutter | Thorlabs | Via controller (64) | Bench | — | Beam block for flattener/diagnostic paths. |
 | 61 | Filter slider | Thorlabs motorized | Controller interface | Bench | B22 | Inserts ND filters in the flattener path (the 0–60 dB output attenuation steps). |
-| 62 | Oscilloscope | HP scope | GPIB/USB possible | Bench | A12 | Rb spectroscopy / PDH signals. **Occasionally freezes — power-cycle via ePDU**, not just the front panel. |
+| 62 | Oscilloscope | Tektronix TDS2024C (s/n C031910; older notes call it the "HP scope") | USB (`tds2024c`) | Bench | A12 | Filter-cavity transmission / PDH error signal against the laser ramp; previously the Rb spectroscopy signals. **Occasionally freezes — power-cycle via ePDU**, not just the front panel. |
 | 63 | Line-referenced pump | Clarity 1560-HP NLL (Wavelength References) | Serial (`clarity`) | Bench | A23 | Alternative pump reference (~30 cm/s stability class); used when not running the RIO+Rb lock. |
 | 64 | Shutter controller | Thorlabs | Digital interface | Bench shelf | A11 | Drives item 60. |
 | 65 | Flattener laptop | Dedicated laptop | Ethernet (remote desktop) | Near flattener | B9 | Runs Menlo software, SLM, spectrometer. |

@@ -9,6 +9,8 @@ workbench: lock controls (bias, RF attenuation, setpoint, lock/unlock)
 with photodiode + bias strip charts on top, the bias-scan panel in the
 middle (transfer function; only while unlocked), and a mirror of the
 OSA spectrum at the bottom so the comb is visible while adjusting.
+**Filter Cavity** is the cavity-lock workbench (laser ramp, PDH tones,
+scope, cavity tuning, servo) — its own module, gui/filter_cavity.py.
 **Spectral Flattener** holds the flattener hardware reachable from this
 laptop — the ND-filter output slider and the HK output shutter (the SLM
 flattener itself stays on the Menlo laptop, see
@@ -47,6 +49,7 @@ from .. import spectra
 from ..comb.locking import recommend_lock_point
 from . import prefs
 from .client import ArrayPollThread, KeckogecoClient, PollThread, WriteThread
+from .filter_cavity import FilterCavityTab
 from .laptop import TEMP_HOT_C, TEMP_WARN_C, LaptopPollThread, temp_state
 from .theme import ACCENT, MUTED, PLOT_BG, STATE_COLORS
 from .widgets import (
@@ -920,6 +923,13 @@ class MainWindow(QMainWindow):
         tabs = QTabWidget()
         tabs.addTab(self._overview_tab(), "Overview")
         tabs.addTab(self._im_lock_tab(), "IM Bias Lock")
+        # self-contained workbench (own polling threads, started when the
+        # tab is first shown): gui/filter_cavity.py
+        self._filter_cavity_tab = FilterCavityTab(self.client)
+        self._filter_cavity_tab.message.connect(
+            lambda text: self.statusBar().showMessage(text, 8000)
+        )
+        tabs.addTab(self._filter_cavity_tab, "Filter Cavity")
         tabs.addTab(self._flattener_tab(), "Spectral Flattener")
         tabs.addTab(self._clock_tab(), "Clock")
         tabs.addTab(self._other_tab(), "Other")
@@ -2397,4 +2407,5 @@ class MainWindow(QMainWindow):
         self.array_poller.stop()
         self.writer.stop()
         self.laptop_poller.stop()
+        self._filter_cavity_tab.stop()
         super().closeEvent(event)

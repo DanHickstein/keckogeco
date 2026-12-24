@@ -103,6 +103,9 @@ driver = "srs_sim900"
 address = "ASRL21::INSTR"
 name = "SRS SIM900 mainframe"
 im_slot = 3    # SIM960 slot of the IM bias servo (old code: slot 3 = "Minicomb Intensity Lock Servo", slot 5 = Rb lock)
+fc_slot = 1    # SIM960 slot of the filter-cavity servo (old code: "Filter Cavity PDH Lock Servo")
+# Optional: fc_out_min_V / fc_out_max_V narrow or widen the cavity servo's
+# output window (default 0..7.5 V into the piezo controller's external input).
 
 [devices.waveshaper1]
 driver = "waveshaper"
@@ -204,19 +207,41 @@ driver = "clarity"
 address = "ASRL23::INSTR"
 name = "Wavelength References Clarity laser"
 
-[devices.fg1]
+# --- Filter-cavity lock (GUI "Filter Cavity" tab, comb/filter_cavity.py).
+# The block KEYS bind the roles, like the VOAs and TECs: discovery names
+# new blocks after the instrument (keysight_fg33500_33512B, ...); rename
+# them to these keys and the tab's sections come alive.
+
+# Ramps the RIO laser's modulation input (and holds it at DC for locking).
+# `channel` picks the output used (default 1).
+[devices.fg_ramp]
 driver = "keysight_fg33500"
 address = "USB0::0x0957::0x2807::MY59003824::INSTR"
-name = "Keysight 33512B function generator #1"
+name = "Keysight 33512B function generator (laser ramp)"
 
-[devices.fg2]
+# PDH tones: ch 1 = modulation to the cavity phase modulator, ch 2 =
+# demodulation LO to the mixer.
+[devices.fg_pdh]
 driver = "keysight_fg33500"
-address = "USB0::0x0957::0x2807::MY59003825::INSTR"
-name = "Keysight 33512B function generator #2"
-enabled = false    # enable once python -m keckogeco.discovery confirms the address
+address = "USB0::0x0957::0x2807::MY62003852::INSTR"
+name = "Keysight 33512B function generator (PDH)"
 
 [devices.scope]
 driver = "tds2024c"
 address = "USB0::0x0699::0x03A6::C031910::INSTR"
 name = "Tektronix TDS2024C oscilloscope"
-enabled = false    # diagnostics only; enable when needed
+
+# Cavity temperature (coarse cavity tuning). Optional: rs232_address (the
+# unit's front-panel RS-232 address, default 1).
+[devices.fc_tec]
+driver = "tec_lfi3751"
+address = "ASRL18::INSTR"
+name = "Filter cavity TEC (LFI-3751)"
+
+# Piezo DC offset (fine cavity tuning). max_V is a software ceiling on the
+# commanded voltage: 75 V until the piezo's rating is confirmed.
+[devices.fc_piezo]
+driver = "piezo_mdt694"
+address = "ASRL27::INSTR"
+name = "Filter cavity piezo controller (MDT694)"
+max_V = 75.0

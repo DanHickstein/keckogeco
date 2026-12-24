@@ -110,6 +110,30 @@ comes with a delay.
   (keyword write or bring-up action) — which also restarts the hold
   countdown, so a still-hot system shuts down again 30 s later.
 
+- **Filter-cavity lock workbench (2026-12-21).** The cavity is being
+  reinstated; the GUI's Filter Cavity tab (`gui/filter_cavity.py`,
+  server `comb/filter_cavity.py` + `server/fc_routes.py`, REST
+  `/api/v1/fc/...`, no KTL keywords) drives it. Locking is MANUAL like
+  the IM lock — no search, no auto-engage. Dan's chosen method: ramp
+  the RIO from a Keysight (not the piezo, and not through the SIM960
+  setpoint input), watch the cavity on the scope, center the resonance
+  with the cavity TEC / piezo offset, switch the ramp to a DC hold,
+  then engage the SIM960. The Rb-lock equipment is free for this (no
+  plans to use the Rb lock). Roles bind by config block KEY, like the
+  VOAs/TECs: `fg_ramp` (MY59003824, ch 1 → RIO modulation input),
+  `fg_pdh` (MY62003852, ch 1 modulation / ch 2 demod LO), `scope`,
+  `rio`, `fc_tec` (LFI-3751), `fc_piezo` (MDT694), and the `srs`
+  block's `fc_slot` (slot 1 = the old code's "Filter Cavity PDH Lock
+  Servo"; never confuse with `im_slot` 3). A missing block only greys
+  out its panel. Safe-guards: the ramp is a triangle and refused while
+  the Pritel pump is on (the cavity sits upstream of the Pritel, so a
+  sweep across resonance swings its seed — same hazard as the IM
+  scan); ramp reach is limited to ±5 V programmed; the RIO current is
+  walked in 0.5 mA steps (mode hops) and capped at 170 mA; the servo
+  output window defaults to 0..7.5 V (`fc_out_min_V`/`fc_out_max_V`);
+  the piezo offset is capped at 75 V (`max_V`) until the piezo's
+  rating is confirmed. Nothing is written to slot 1 at server start.
+
 ## Environments
 
 - **Dev (Mac/Linux/CI)**: normal venv, `pip install -e ".[gui,dev,docs]"`,
@@ -270,6 +294,32 @@ comes with a delay.
   `_configure()` sends `CFORM1` to escape AQ6317 legacy mode, and the
   AQ6376's REAL,32 trace blocks are **little-endian** (the Agilent's are
   big-endian) — both drivers share `drivers/ieee_block.py`.
+- **The Keysight 33512Bs are set for a 50 Ω load** (`OUTP:LOAD?` =
+  50 on both, read 2026-12-21). Amplitude/offset settings are volts
+  across that load, so a high-impedance input (the RIO modulation
+  port?) sees TWICE the programmed voltage. The server reports the
+  setting (`load_high_z`) and the GUI warns; it is never changed
+  automatically — changing it rescales every stored amplitude.
+- **TDS2024C: transfer curves in binary.** Rack-timed 2026-12-21: an
+  ASCII `CURV?` takes 3.9 s per channel, the binary block (`DAT:ENC
+  RIB`, big-endian int16) ~0.25 s. **Every message costs ~0.1 s
+  whatever it asks, and the full `WFMP?` preamble ~1 s** — so never
+  send per-channel setup commands one by one or ask for the whole
+  preamble: `TDS2024C.capture` sends one setup message and queries only
+  `WFMP:YMU?;YOF?;YZE?` per channel (2 channels 3.6 s → 1.9 s). It
+  stops the acquisition, reads all channels from that one record, and
+  always sets it running again (~0.65 s of every grab). The GUI's Live
+  view re-reads the scaling only every fifth frame (1.2 s per
+  2-channel frame), so a front-panel knob turn can show a few
+  mis-scaled frames; a single Grab always reads it. The scope is not a
+  server keyword device — only `/fc/scope/*` touches it.
+- **MDT694 piezo controller and LFI-3751 TEC drivers are UNVERIFIED on
+  hardware** (both units were unpowered when the drivers were ported,
+  2026-12-21). The MDT694 reply format in particular is inferred from
+  the old driver's string slicing; confirm on first connection, and
+  whether its external input adds to the serial-set offset (and at
+  what gain). Neither is probed by discovery: add `fc_tec`/`fc_piezo`
+  blocks by hand once the COM ports are known.
 - **VISA lists USB-TMC resources under two spellings**
   (`...::0::INSTR` and `...::INSTR`). Discovery dedupes via
   `normalize_visa_addr()` — which must **never rewrite GPIB addresses**.

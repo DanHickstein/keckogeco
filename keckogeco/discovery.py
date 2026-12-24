@@ -437,7 +437,8 @@ EXPECTED_GPIB = [
 
 NOT_CHECKED = [
     ("orion_laser", "binary protocol, no safe ID-only query"),
-    ("tec_lfc3751", "checksum packet protocol, no safe generic probe"),
+    ("tec_lfi3751", "checksum packet protocol, no safe generic probe"),
+    ("piezo_mdt694", "replies unverified; add the block by hand once the port is known"),
     ("red_pitaya", "Ethernet device, out of scope for this scan"),
 ]
 
