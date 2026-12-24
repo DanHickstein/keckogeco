@@ -2,6 +2,7 @@
 additions it needs, the REST surface (against a --sim controller), and
 the GUI tab (offscreen, fake client)."""
 
+import importlib.util
 import pathlib
 
 import numpy as np
@@ -502,9 +503,17 @@ STATUS = {
 }
 
 
+#: the tab tests need PyQt6 and pytest-qt (the "gui" extra), which the CI
+#: "dev" install does not have; a skip mark is evaluated before fixtures
+#: are resolved, so the missing ``qtbot`` fixture is never looked up there
+needs_qt = pytest.mark.skipif(
+    importlib.util.find_spec("PyQt6") is None or importlib.util.find_spec("pytestqt") is None,
+    reason="needs PyQt6 and pytest-qt",
+)
+
+
 @pytest.fixture
 def tab(qtbot):
-    pytest.importorskip("PyQt6")
     from keckogeco.gui.filter_cavity import FilterCavityTab
 
     widget = FilterCavityTab(FakeFcClient())
@@ -513,6 +522,7 @@ def tab(qtbot):
     widget.stop()
 
 
+@needs_qt
 def test_tab_shows_status_and_greys_out_missing_devices(tab):
     tab.update_status(STATUS)
     assert tab.ramp.offset.value() == pytest.approx(0.25)
@@ -529,6 +539,7 @@ def test_tab_shows_status_and_greys_out_missing_devices(tab):
     assert "disabled" in tab.rio._reason.text()
 
 
+@needs_qt
 def test_tab_writes_only_the_edited_setting(tab, qtbot):
     tab.update_status(STATUS)
     client = tab._client
@@ -546,6 +557,7 @@ def test_tab_writes_only_the_edited_setting(tab, qtbot):
     assert len(client.calls) == 3
 
 
+@needs_qt
 def test_tab_lock_button_and_limit_lamp(tab, qtbot):
     from keckogeco.gui.filter_cavity import servo_lamp_state
 
@@ -564,6 +576,7 @@ def test_tab_lock_button_and_limit_lamp(tab, qtbot):
     assert servo_lamp_state({**locked, "limit_hit": True})[0] == "fault"
 
 
+@needs_qt
 def test_tab_scope_axes_and_csv(tab, tmp_path):
     capture = {
         "time": "2026-12-21T09:00:00",
@@ -590,6 +603,7 @@ def test_tab_scope_axes_and_csv(tab, tmp_path):
     assert lines[4] == "0.0,0.0,2.0,0.0"
 
 
+@needs_qt
 def test_tab_reports_failures_and_stops_live_grabs(tab):
     tab.scope.live_box.setChecked(True)
     tab._on_failed("grab", "scope timed out")
