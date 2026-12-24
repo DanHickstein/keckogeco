@@ -67,7 +67,7 @@ class FilterCavity:
 
     Parameters
     ----------
-    controller : LFCController
+    controller : keckogeco.comb.controller.LFCController
         Supplies the devices; built by ``LFCController.start()`` after
         the devices are connected.
     """

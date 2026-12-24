@@ -211,7 +211,7 @@ waveguide — the most safety-critical device in the system.
 
 ```python
 fg_ramp.set_function(1, "ramp")
-fg_ramp.set_ramp_symmetry_pct(1, 50)   # triangle: no fast flyback
+fg_ramp.set_ramp_symmetry_pct(1, 50)  # triangle: no fast flyback
 fg_ramp.set_frequency_Hz(1, 10)
 fg_ramp.set_amplitude_V(1, 2)
 fg_ramp.set_output(1, True)
